@@ -81,4 +81,32 @@ kończy się błędem). Stacki Heat spoza własnego projektu są listowane przez
 zwraca zwykłą listę Heat (dla admina bywa, że obejmuje już inne projekty), filtruje ją
 po `project` i dodaje do wyniku pole `note`.
 
+## Compute i Placement (admin)
+
+| Obszar | Odczyt | Zapis (domyślnie zablokowany) |
+|---|---|---|
+| Agregaty hostów | `get_aggregates`, `get_aggregate_detail` | `create_aggregate`, `update_aggregate`, `delete_aggregate`, `add_host_to_aggregate`, `remove_host_from_aggregate`, `set_aggregate_metadata` |
+| Hypervisory | `get_hypervisors`, `get_hypervisor_detail`, `get_hypervisor_uptime` | brak (Nova nie ma takiego API) |
+| Usługi compute | `get_compute_services` | `enable_compute_service`, `disable_compute_service`, `set_compute_service_forced_down`, `delete_compute_service` |
+| Resource providery | `get_resource_providers`, `get_resource_provider_detail` | `create_resource_provider`, `update_resource_provider`, `delete_resource_provider` |
+| Inventory, usage, agregaty providera | `get_resource_provider_inventories`, `get_resource_provider_usages`, `get_resource_provider_aggregates` | `set_resource_provider_inventory`, `delete_resource_provider_inventory`, `set_resource_provider_aggregates` |
+| Traity | `get_traits`, `get_resource_provider_traits` | `create_trait`, `delete_trait`, `set_resource_provider_traits` |
+
+Zapis włącza się tylko w trybie `custom`, najlepiej wymieniając konkretne narzędzia:
+
+```yaml
+mode: custom
+allow:
+  - "get_*"
+  - "enable_compute_service"
+  - "disable_compute_service"
+```
+
+Uwagi:
+
+- `set_resource_provider_traits` i `set_resource_provider_aggregates` **zastępują całą listę**.
+- `set_compute_service_forced_down` stosuj dopiero po fencingu hosta.
+- Od mikrowersji Nova 2.88 `get_hypervisors` nie dostaje statystyk CPU/RAM/dysku ani
+  `cpu_info` (pola są puste); pojemność i zużycie pokazują narzędzia Placement.
+
 Pełna dokumentacja: `../openstack-mcp-setup.md`.
