@@ -52,6 +52,16 @@ TOOL_CLASSES = [
         "openstack_mcp_guarded.extra_tools.ops_tools",
         "OpsTools",
     ),
+    (
+        "Compute Admin",
+        "openstack_mcp_guarded.extra_tools.compute_admin_tools",
+        "ComputeAdminTools",
+    ),
+    (
+        "Placement",
+        "openstack_mcp_guarded.extra_tools.placement_tools",
+        "PlacementTools",
+    ),
 ]
 
 
