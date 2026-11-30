@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastmcp import FastMCP
-from openstack import exceptions
+from openstack import exceptions, utils
 
 from openstack_mcp_server.tools.base import get_openstack_conn
 
@@ -24,6 +24,7 @@ from .helpers import (
     resolve_project_id,
     resolve_user_id,
 )
+from .views import hypervisor_view, service_view
 
 
 class OpsTools:
@@ -129,43 +130,55 @@ class OpsTools:
     def get_hypervisors(
         self,
         hypervisor_hostname_pattern: str | None = None,
+        with_servers: bool = False,
     ) -> list[dict]:
-        """List hypervisors with CPU/memory/disk stats (admin only)."""
+        """List hypervisors with state and CPU/memory/disk stats (admin only).
+
+        ``with_servers=True`` adds the servers running on each hypervisor.
+        Nova 2.88+ no longer reports the usage stats and ``cpu_info``, so
+        these fields stay null there (Placement holds the capacity data).
+        """
         conn = get_openstack_conn()
         query: dict[str, Any] = {}
         if hypervisor_hostname_pattern:
             query["hypervisor_hostname_pattern"] = hypervisor_hostname_pattern
+        if with_servers:
+            query["with_servers"] = True
         return [
-            _pick(
-                h,
-                "id", "hypervisor_hostname", "hostname", "state", "status",
-                "vcpus", "vcpus_used", "memory_mb", "memory_mb_used",
-                "local_gb", "local_gb_used", "running_vms", "cpu_info",
-                "service",
-            )
+            hypervisor_view(h)
             for h in conn.compute.hypervisors(details=True, **query)
         ]
 
     def get_hypervisor_uptime(self, hypervisor_id: str) -> dict:
         """Get uptime of a hypervisor (admin only)."""
         conn = get_openstack_conn()
-        h = conn.compute.get_hypervisor_uptime(hypervisor_id)
-        return _pick(h, "id", "hypervisor_hostname", "uptime")
+        # Nova 2.88+ reports uptime in the hypervisor itself; the separate
+        # uptime call only exists (and the SDK only allows it) below that.
+        h = conn.compute.get_hypervisor(hypervisor_id)
+        uptime = getattr(h, "uptime", None)
+        if uptime is None and not utils.supports_microversion(
+            conn.compute, "2.88"
+        ):
+            uptime = conn.compute.get_hypervisor_uptime(h).uptime
+        return {
+            "id": getattr(h, "id", None),
+            "hypervisor_hostname": getattr(h, "name", None),
+            "uptime": uptime,
+        }
 
-    def get_compute_services(self, binary: str | None = None) -> list[dict]:
+    def get_compute_services(
+        self,
+        binary: str | None = None,
+        host: str | None = None,
+    ) -> list[dict]:
         """List compute services (nova-compute, scheduler...) with status (admin only)."""
         conn = get_openstack_conn()
         query: dict[str, Any] = {}
         if binary:
             query["binary"] = binary
-        return [
-            _pick(
-                s,
-                "id", "binary", "host", "zone", "status", "state",
-                "updated_at", "disabled_reason", "forced_down",
-            )
-            for s in conn.compute.services(**query)
-        ]
+        if host:
+            query["host"] = host
+        return [service_view(s) for s in conn.compute.services(**query)]
 
     def get_compute_quotas(self, project_id: str, usage: bool = False) -> dict:
         """Get compute quotas for a project (ID or name), optionally with usage."""
