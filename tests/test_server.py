@@ -123,7 +123,7 @@ async def test_read_only_hides_write_tools(read_only_policy, no_cloud):
 
 
 async def test_read_only_visible_count(read_only_policy, no_cloud):
-    """28 upstream read + 4 session + 35 extra read = 67 visible.
+    """28 upstream read + 4 session + 45 extra read = 77 visible.
 
     The scoped list tools replace their upstream twins by name, so only
     get_users adds to the count.
@@ -131,7 +131,7 @@ async def test_read_only_visible_count(read_only_policy, no_cloud):
     mcp = create_mcp(policy=read_only_policy)
     async with Client(mcp) as client:
         tools = await client.list_tools()
-    assert len(tools) == 67
+    assert len(tools) == 77
     names = [t.name for t in tools]
     assert len(names) == len(set(names)), "duplicate tool names"
 
